@@ -6,6 +6,12 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- README: the Composer install now adds the GitHub repository as a `vcs`
+  source with `"no-api": true` before `composer require`, and says the
+  Packagist listing is pending. The bare `composer require` failed (#7).
+
 ## [0.1.0] - 2026-11-14
 
 ### Added

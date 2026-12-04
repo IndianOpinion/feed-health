@@ -41,11 +41,39 @@ MariaDB 10.4+. No runtime dependencies.
 `wp-content/plugins/`, and activate it. The plugin carries its own
 autoloader.
 
-**With Composer.**
+**With Composer.** The package is not on Packagist yet (the listing is
+pending), so tell Composer where it lives first, then require it:
 
 ```sh
+composer config repositories.feed-health '{"type": "vcs", "url": "https://github.com/IndianOpinion/feed-health", "no-api": true}'
 composer require indianopinion/feed-health
 ```
+
+That leaves this in your `composer.json`:
+
+```json
+{
+    "repositories": [
+        {
+            "name": "feed-health",
+            "type": "vcs",
+            "url": "https://github.com/IndianOpinion/feed-health",
+            "no-api": true
+        }
+    ],
+    "require": {
+        "indianopinion/feed-health": "^0.1.0"
+    }
+}
+```
+
+`"no-api": true` makes Composer read the repository with git instead of
+the GitHub API. Without it, an anonymous install fails once the API's
+limit of 60 requests an hour is used up, which happens quickly on shared
+machines and CI runners; with it, no GitHub token is needed. The plugin
+has no runtime Composer dependencies, so no other entry is needed. When
+the Packagist listing is live, the plain `composer require
+indianopinion/feed-health` will work and the `repositories` entry can go.
 
 With `composer/installers` the package lands in `wp-content/plugins/`
 (type `wordpress-plugin`). Activate it as usual.

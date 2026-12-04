@@ -28,6 +28,14 @@ final class AdminPage
     public const ACTION = 'feed_health_action';
     public const EXPORT = 'feed_health_export';
 
+    /** Query parameter that carries the key of an action's result message. */
+    public const NOTICE_PARAM = 'fh_notice';
+
+    /** How long an action's result message waits to be shown, in seconds. */
+    public const NOTICE_TTL = 300;
+
+    private const NOTICE_TRANSIENT = 'feed_health_notice_';
+
     /** Operations that change data: POST only. */
     private const POST_ONLY = ['mute', 'unmute', 'snooze', 'unsnooze', 'reset', 'forget', 'thresholds', 'test_fetch', 'check', 'repair', 'test_alert', 'network_cap'];
 
@@ -93,9 +101,8 @@ final class AdminPage
         $out = '<div class="wrap feed-health">' . $this->styles();
         $out .= '<h1>Feed health</h1>';
         $out .= $this->tabs($view, isset($query['feed']));
-        if (isset($query['fh_notice']) && $query['fh_notice'] !== '') {
-            $out .= '<div class="notice notice-info"><p>' . esc_html($query['fh_notice']) . '</p></div>';
-        }
+        $out .= $this->notice($query[self::NOTICE_PARAM] ?? '');
+        unset($query[self::NOTICE_PARAM]);
         $out .= $this->banners();
         if (!$this->tablesReady()) {
             return $out . '</div>';
@@ -571,19 +578,62 @@ final class AdminPage
      */
     public function handle(): void
     {
-        $request = self::clean($_POST);
+        wp_safe_redirect($this->redirectUrl($_POST, (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), get_current_user_id()));
+        exit;
+    }
+
+    /**
+     * Perform the posted action and return the screen to send the operator
+     * back to. The result message is stored for this user under a random
+     * key, and only the key goes in the URL, so a crafted link cannot put
+     * its own text on the screen.
+     *
+     * @param array<mixed> $post
+     */
+    public function redirectUrl(array $post, string $method, int $userId): string
+    {
+        $request = self::clean($post);
         $op = $request['op'] ?? '';
         try {
-            $message = $this->perform($op, $request, (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'), get_current_user_id());
+            $message = $this->perform($op, $request, $method, $userId);
         } catch (InvalidValue $e) {
             $message = $e->getMessage();
         }
-        $args = ['fh_notice' => $message];
+        $args = [self::NOTICE_PARAM => $this->storeNotice($message, $userId)];
         if (isset($request['feed']) && $op !== 'forget' && (int) $request['feed'] > 0) {
             $args['feed'] = $request['feed'];
         }
-        wp_safe_redirect($this->url($args));
-        exit;
+
+        return $this->url($args);
+    }
+
+    private function storeNotice(string $message, int $userId): string
+    {
+        $key = bin2hex(random_bytes(6));
+        if (!set_transient(self::NOTICE_TRANSIENT . $userId . '_' . $key, $message, self::NOTICE_TTL)) {
+            return '';
+        }
+
+        return $key;
+    }
+
+    /**
+     * The stored result message for a key, shown once and only to the user
+     * it was stored for. Anything that is not a stored key shows nothing.
+     */
+    private function notice(string $key): string
+    {
+        if (preg_match('/^[a-f0-9]{12}$/', $key) !== 1) {
+            return '';
+        }
+        $name = self::NOTICE_TRANSIENT . get_current_user_id() . '_' . $key;
+        $message = get_transient($name);
+        if (!is_string($message) || $message === '') {
+            return '';
+        }
+        delete_transient($name);
+
+        return '<div class="notice notice-info"><p>' . esc_html($message) . '</p></div>';
     }
 
     /**

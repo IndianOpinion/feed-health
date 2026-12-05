@@ -97,7 +97,11 @@ Each ruling came with the build task. The reason is ours.
 5. **Admin page: server-rendered; no REST route in 0.1.0.** One Tools page
    with tabs, forms posting to `admin-post.php`, inline CSS, inline SVG
    sparklines, no scripts, no external assets. *Reason:* fewer surfaces to
-   secure, and it works without JavaScript.
+   secure, and it works without JavaScript. After an action, the result
+   message is kept for the acting user for five minutes under a random
+   key, and only the key goes in the redirect URL; the screen shows it
+   once. A link that carries any other value shows no notice, so a
+   crafted link cannot dress its own text up as a plugin message.
 6. **Multisite: a per-site daily email cap plus an off-by-default network
    cap.** This is the accepted reading of the ruling. Each site counts its
    own emails per day in its own time zone, against its own cap (setting

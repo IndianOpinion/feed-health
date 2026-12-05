@@ -15,6 +15,13 @@ project uses [Semantic Versioning](https://semver.org/).
   allowing and requiring `composer/installers`, and `installer-paths` when
   `composer.json` is not in the WordPress root (#7).
 
+### Security
+
+- The dashboard no longer prints the `fh_notice` query parameter. An
+  action's result message is stored for the acting user under a random
+  key that the redirect carries, shown once, and any other value shows
+  nothing, so a crafted link cannot put its own text in a notice (#5).
+
 ## [0.1.0] - 2026-11-14
 
 ### Added

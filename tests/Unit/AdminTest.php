@@ -252,6 +252,54 @@ final class AdminTest extends TestCase
         self::assertStringStartsWith('Test alert: log: written', $this->page->perform('test_alert', ['_wpnonce' => 'nonce-feed_health_test_alert'], 'POST', 4));
     }
 
+    /** Issue 5: a crafted fh_notice link must not put its own text on the screen. */
+    public function testCraftedNoticeParameterShowsNothing(): void
+    {
+        $crafted = 'Your session expired. Reinstall the plugin from example.net';
+        $html = $this->page->html(['fh_notice' => $crafted]);
+        self::assertStringNotContainsString('Reinstall the plugin', $html);
+        self::assertStringNotContainsString('notice-info', $html);
+        self::assertStringNotContainsString('fh_notice', $html, 'sort and page links do not carry it on');
+        self::assertStringNotContainsString('notice-info', $this->page->html(['fh_notice' => 'abcdef012345']), 'a well-formed but unknown key shows nothing');
+    }
+
+    /** Issue 5: an action's result still reaches the screen, once, for the user who ran it. */
+    public function testActionResultIsShownOnceToTheUserWhoRanIt(): void
+    {
+        $this->fetch('a');
+        $id = (string) $this->feed('a')['id'];
+        $url = $this->page->redirectUrl(['op' => 'mute', 'feed' => $id, '_wpnonce' => 'nonce-feed_health_mute'], 'POST', 1);
+        $query = self::queryOf($url);
+        self::assertSame($id, $query['feed']);
+        self::assertMatchesRegularExpression('/^[a-f0-9]{12}$/', $query['fh_notice']);
+        self::assertStringNotContainsString('muted', $url, 'the message text is not in the URL');
+
+        \WpStub::$userId = 2;
+        self::assertStringNotContainsString('Feed muted.', $this->page->html($query), 'another user cannot read it');
+        \WpStub::$userId = 1;
+        self::assertStringContainsString('<div class="notice notice-info"><p>Feed muted.</p></div>', $this->page->html($query));
+        self::assertStringNotContainsString('Feed muted.', $this->page->html($query), 'shown once');
+
+        $refused = self::queryOf($this->page->redirectUrl(['op' => 'reset', 'feed' => $id, '_wpnonce' => 'nonce-feed_health_reset'], 'POST', 1));
+        self::assertStringContainsString('Tick the confirmation box to reset the baseline.', $this->page->html($refused), 'validation messages travel the same way');
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function queryOf(string $url): array
+    {
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+        $out = [];
+        foreach ($query as $key => $value) {
+            if (is_string($value)) {
+                $out[(string) $key] = $value;
+            }
+        }
+
+        return $out;
+    }
+
     public function testSettingsFormAndSanitize(): void
     {
         $html = $this->page->html(['view' => 'settings']);

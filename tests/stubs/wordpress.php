@@ -227,6 +227,27 @@ function delete_option(string $name): bool
     return true;
 }
 
+/** Transients live with the options here; the stubs never expire them. @param mixed $value */
+function set_transient(string $name, $value, int $expiration = 0): bool
+{
+    WpStub::$options[WpStub::$blogId]['_transient_' . $name] = $value;
+
+    return true;
+}
+
+/** @return mixed */
+function get_transient(string $name)
+{
+    return WpStub::$options[WpStub::$blogId]['_transient_' . $name] ?? false;
+}
+
+function delete_transient(string $name): bool
+{
+    unset(WpStub::$options[WpStub::$blogId]['_transient_' . $name]);
+
+    return true;
+}
+
 /** @param mixed $default @return mixed */
 function get_site_option(string $name, $default = false)
 {

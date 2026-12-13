@@ -317,6 +317,35 @@ final class AdminTest extends TestCase
         self::assertFalse($clean['enabled']);
     }
 
+    public function testSitePolicyOnTheOptionsPageCapabilityWins(): void
+    {
+        $hook = 'option_page_capability_feed_health';
+        add_filter('feed_health_capability', static fn (): string => 'edit_others_posts');
+
+        // A policy registered first at the same priority (a mu-plugin).
+        remove_all_filters($hook);
+        add_filter($hook, static fn (): string => 'do_not_allow', 10, 0);
+        $this->page->register();
+        self::assertSame('do_not_allow', apply_filters($hook, 'manage_options'));
+
+        // A stricter capability at an earlier priority.
+        remove_all_filters($hook);
+        add_filter($hook, static fn (): string => 'manage_network', 5, 0);
+        $this->page->register();
+        self::assertSame('manage_network', apply_filters($hook, 'manage_options'));
+
+        // A policy that runs before everything else.
+        remove_all_filters($hook);
+        add_filter($hook, static fn (): string => 'do_not_allow', 0, 0);
+        $this->page->register();
+        self::assertSame('do_not_allow', apply_filters($hook, 'manage_options'));
+
+        // No policy: the plugin's capability.
+        remove_all_filters($hook);
+        $this->page->register();
+        self::assertSame('edit_others_posts', apply_filters($hook, 'manage_options'));
+    }
+
     public function testSparklineIsInlineSvg(): void
     {
         $svg = Dashboard::sparkline([0, 1, 2, 3, 0, 0, 5, 1, 1, 1, 1, 1, 1, 1]);

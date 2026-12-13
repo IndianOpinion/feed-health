@@ -21,6 +21,12 @@ project uses [Semantic Versioning](https://semver.org/).
   action's result message is stored for the acting user under a random
   key that the redirect carries, shown once, and any other value shows
   nothing, so a crafted link cannot put its own text in a notice (#5).
+- The `option_page_capability_feed_health` filter no longer discards the
+  capability it is given. It runs at priority 1 and keeps any value an
+  earlier filter set, so a site policy (a stricter capability, or
+  `do_not_allow`) decides who may save the settings through `options.php`.
+  With no policy, the plugin's capability applies as before (#23).
+
 
 ## [0.1.0] - 2026-11-14
 

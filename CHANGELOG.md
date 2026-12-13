@@ -14,6 +14,11 @@ project uses [Semantic Versioning](https://semver.org/).
   put the plugin in the site's plugins folder rather than `vendor/`:
   allowing and requiring `composer/installers`, and `installer-paths` when
   `composer.json` is not in the WordPress root (#7).
+- WP-CLI: an unknown value in `status --status`, `status --fail-on` or
+  `events --kind` is now an error (exit 1) that names the valid values,
+  checked before anything is printed. Before, `--fail-on=failng` matched
+  nothing and exited 0, so a monitoring script with a typo reported
+  healthy while feeds were failing. Valid values behave as before (#16).
 
 ### Security
 

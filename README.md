@@ -324,7 +324,9 @@ wp feed-health events [--since=<time>] [--kind=<kind>] [--format=...]
 
 Exit 0 on success, 1 on error. `status` exits 0 even when feeds fail,
 unless `--fail-on` names a status a listed feed has, so it fits a
-monitoring script. `check --dry-run` stores and sends nothing.
+monitoring script. An unknown value in `--status`, `--fail-on` or
+`events --kind` is an error that lists the valid values, so a typo cannot
+turn the gate off. `check --dry-run` stores and sends nothing.
 
 ## Limitations
 

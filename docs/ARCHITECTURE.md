@@ -181,8 +181,12 @@ Each ruling came with the build task. The reason is ours.
 - **Redaction patterns** match parameter names containing `key`, `token`,
   `secret`, `password`, `passwd`, `pass`, `signature`, `sig`, `auth`,
   `credential` or `session`. Over-redaction is the safe direction.
-- **CSV cells** that start with `=`, `+`, `-` or `@` get a leading quote,
-  so a hostile feed label cannot become a spreadsheet formula.
+- **CSV text cells** (label, adapter, feed key, URL, status, reason, and
+  the event message in `wp feed-health events --format=csv`) get a leading
+  quote when they start with a tab or carriage return, or when the first
+  character after leading spaces is `=`, `+`, `-` or `@`, so a hostile feed
+  label cannot become a spreadsheet formula. Spreadsheets skip leading
+  spaces before reading a formula, so the check does too.
 - **PHPStan level 8** with `treatPhpDocTypesAsCertain: false`: adapters
   are third-party code, so runtime type checks on what they return are
   deliberate.

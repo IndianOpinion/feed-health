@@ -410,6 +410,22 @@ final class Repository
     }
 
     /**
+     * Remove a user from the event log: clear the user id, replace the
+     * message and drop the details on every row that carries the id.
+     *
+     * @return int Rows changed.
+     * @throws StorageError
+     */
+    public function anonymiseUserEvents(int $userId, string $message): int
+    {
+        if ($userId <= 0) {
+            return 0;
+        }
+
+        return $this->db->update(Schema::EVENTS, ['user_id' => null, 'message' => $message, 'data' => null], ['user_id' => $userId]);
+    }
+
+    /**
      * @param array<string, mixed> $where
      */
     public function countEvents(array $where = []): int

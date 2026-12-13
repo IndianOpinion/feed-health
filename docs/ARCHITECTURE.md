@@ -10,6 +10,7 @@ where the build refines a name or behaviour the PRD proposed.
 |---|---|
 | `feed-health.php`, `autoload.php` | Plugin header, autoloader without Composer, one call to `Plugin::register()`. |
 | `Plugin` | Builds the services and wires hooks, cron events, activation, deactivation, must-use install, privacy text and WP-CLI. |
+| `Privacy` | Personal data exporter and eraser for event rows that carry a user id. |
 | `Settings` | One small autoloaded option. Defaults, validation and clamping on save, `feed_health_settings` filter on read. Never cached, so the kill switch is read at call time. |
 | `State` | One non-autoloaded option: schema version, per-day counters (30 days), check bookkeeping, email tally, held-back count. Counter increments are buffered and written once per flush. |
 | `Adapter`, `SimpleAdapter`, `AdapterRegistry` | The importer interface, an adapter for action-only importers, and the registry fed by `feed_health_adapters` (duplicate keys rejected, first wins; unavailable adapters listed, not booted). |

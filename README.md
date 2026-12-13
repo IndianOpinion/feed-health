@@ -354,6 +354,12 @@ info and secret-looking query values) before they appear on the
 dashboard, in email, in log lines, in CLI output or in CSV; the stored URL
 is unchanged because the feed key may depend on it.
 
+Tools, Export Personal Data includes every event row that carries the
+user's id (time, kind, message and details). Tools, Erase Personal Data
+keeps those rows, so a feed's history still shows that something
+happened, but clears the user id, replaces the message and drops the
+details, since a test alert message can name the addresses it went to.
+
 ## Roadmap
 
 - Weekday and hour profile for feeds with strong daily cycles (0.1.0 uses

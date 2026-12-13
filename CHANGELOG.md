@@ -14,6 +14,14 @@ project uses [Semantic Versioning](https://semver.org/).
   put the plugin in the site's plugins folder rather than `vendor/`:
   allowing and requiring `composer/installers`, and `installer-paths` when
   `composer.json` is not in the WordPress root (#7).
+- Check lock: the lock value now carries a random owner token after the
+  time it was taken, and a run releases the lock only when it still holds
+  that value. A run that overran the 600 second limit and was taken over
+  no longer deletes the new run's lock, so a third check cannot start
+  alongside it. With the WordPress database the lock is taken with one
+  `INSERT IGNORE` and an expired lock is taken over with one conditional
+  `UPDATE`, so two runs that both see an expired lock cannot both take it.
+  A bare timestamp left by 0.1.0 is still read (#17).
 
 ### Security
 

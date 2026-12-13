@@ -25,6 +25,9 @@ final class Checker
     public const LOCK_LIMIT = 600;
     public const DAY = 86400;
 
+    /** The lock value this run wrote, or null when it holds none. */
+    private ?string $held = null;
+
     public function __construct(
         private Repository $repository,
         private Settings $settings,
@@ -478,24 +481,128 @@ final class Checker
         }
     }
 
+    /**
+     * Take the check lock. The stored value is `<taken at>:<token>` with a
+     * random token per run, so unlock() removes only this run's lock.
+     *
+     * With the WordPress database the lock is taken with one `INSERT
+     * IGNORE` on the options table's unique key, and an expired lock is
+     * taken over with one conditional `UPDATE`, so two runs cannot both
+     * win. Without it (unit tests), the options API is used.
+     */
     private function lock(): bool
     {
         $now = $this->clock->now();
-        if (add_option(self::LOCK_OPTION, (string) $now, '', false)) {
-            return true;
+        $value = $now . ':' . bin2hex(random_bytes(8));
+        $wpdb = self::wpdb();
+        if ($wpdb !== null) {
+            $inserted = $wpdb->query((string) $wpdb->prepare(
+                "INSERT IGNORE INTO %i (option_name, option_value, autoload) VALUES (%s, %s, 'no')",
+                $wpdb->options,
+                self::LOCK_OPTION,
+                $value
+            ));
+            self::forget();
+            if ($inserted === 1) {
+                $this->held = $value;
+
+                return true;
+            }
+            // SUBSTRING_INDEX keeps the cast clean in strict mode and also
+            // reads a bare timestamp left by 0.1.0.
+            $taken = $wpdb->query((string) $wpdb->prepare(
+                "UPDATE %i SET option_value = %s WHERE option_name = %s AND CAST(SUBSTRING_INDEX(option_value, ':', 1) AS UNSIGNED) <= %d",
+                $wpdb->options,
+                $value,
+                self::LOCK_OPTION,
+                $now - self::LOCK_LIMIT
+            ));
+            self::forget();
+            if ($taken !== 1) {
+                return false;
+            }
+        } else {
+            if (add_option(self::LOCK_OPTION, $value, '', false)) {
+                $this->held = $value;
+
+                return true;
+            }
+            if ($now - self::takenAt(get_option(self::LOCK_OPTION, '')) < self::LOCK_LIMIT) {
+                return false;
+            }
+            update_option(self::LOCK_OPTION, $value, false);
         }
-        $held = (int) get_option(self::LOCK_OPTION, 0);
-        if ($held > 0 && $now - $held < self::LOCK_LIMIT) {
-            return false;
-        }
-        update_option(self::LOCK_OPTION, (string) $now, false);
+        $this->held = $value;
         $this->logger->event('check', 'took over an expired check lock');
 
         return true;
     }
 
+    /**
+     * Release the lock, but only when it still holds this run's value. A run
+     * that overran the limit and was taken over leaves the new lock alone.
+     */
     private function unlock(): void
     {
-        delete_option(self::LOCK_OPTION);
+        $value = $this->held;
+        $this->held = null;
+        if ($value === null) {
+            return;
+        }
+        $wpdb = self::wpdb();
+        if ($wpdb !== null) {
+            $deleted = $wpdb->query((string) $wpdb->prepare(
+                'DELETE FROM %i WHERE option_name = %s AND option_value = %s',
+                $wpdb->options,
+                self::LOCK_OPTION,
+                $value
+            ));
+            self::forget();
+            if ($deleted === 0) {
+                $this->logger->event('check', 'check lock was taken over before this run finished');
+            }
+
+            return;
+        }
+        if (get_option(self::LOCK_OPTION, '') === $value) {
+            delete_option(self::LOCK_OPTION);
+        } else {
+            $this->logger->event('check', 'check lock was taken over before this run finished');
+        }
+    }
+
+    /** The time part of a lock value: `<time>:<token>`, or a bare time. */
+    private static function takenAt(mixed $value): int
+    {
+        if (is_int($value)) {
+            return $value;
+        }
+        if (!is_string($value)) {
+            return 0;
+        }
+        $head = explode(':', $value, 2)[0];
+
+        return ctype_digit($head) ? (int) $head : 0;
+    }
+
+    /** The WordPress database, when it is loaded and has an options table. */
+    private static function wpdb(): ?\wpdb
+    {
+        $wpdb = $GLOBALS['wpdb'] ?? null;
+
+        if (!$wpdb instanceof \wpdb) {
+            return null;
+        }
+        $options = get_object_vars($wpdb)['options'] ?? null;
+
+        return is_string($options) && $options !== '' ? $wpdb : null;
+    }
+
+    private static function forget(): void
+    {
+        if (function_exists('wp_cache_delete')) {
+            wp_cache_delete(self::LOCK_OPTION, 'options');
+            wp_cache_delete('notoptions', 'options');
+        }
     }
 }

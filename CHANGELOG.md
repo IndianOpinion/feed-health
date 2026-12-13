@@ -21,6 +21,13 @@ project uses [Semantic Versioning](https://semver.org/).
   action's result message is stored for the acting user under a random
   key that the redirect carries, shown once, and any other value shows
   nothing, so a crafted link cannot put its own text in a notice (#5).
+- The first-admin-load install (tables and check scheduling, for must-use
+  installs and network sites) now runs only for a user with the feed-
+  health capability (`feed_health_capability`, `manage_options` by
+  default). Before, `admin_init` ran it for any request, including an
+  unauthenticated `admin-ajax.php` call and a subscriber's profile page.
+  Activation and the cron callbacks still install as before (#20).
+
 
 ## [0.1.0] - 2026-11-14
 

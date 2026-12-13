@@ -101,6 +101,40 @@ final class LifecycleTest extends TestCase
         self::assertSame(1, count(\WpStub::$privacy), 'privacy text offered');
     }
 
+    public function testAdminLoadByAVisitorOrSubscriberDoesNotInstall(): void
+    {
+        $this->db->tables = [];
+        delete_option(State::OPTION);
+        $this->plugin = $this->newPlugin();
+        $this->boot();
+        \WpStub::$caps = ['read' => true];
+        \WpStub::$userId = 0;
+        do_action('admin_init');
+        self::assertFalse($this->plugin->repository->tablesExist(), 'unauthenticated admin-ajax request');
+        self::assertSame(0, (int) $this->plugin->state->get('schema', 0));
+        self::assertFalse(wp_next_scheduled(Plugin::CHECK_HOOK));
+
+        \WpStub::$userId = 5;
+        do_action('admin_init');
+        self::assertFalse($this->plugin->repository->tablesExist(), 'subscriber');
+
+        // The cron path, which has no user, still installs.
+        $this->plugin->cronCheck();
+        self::assertTrue($this->plugin->repository->tablesExist());
+    }
+
+    public function testAdminInstallFollowsTheFeedHealthCapability(): void
+    {
+        $this->db->tables = [];
+        delete_option(State::OPTION);
+        $this->plugin = $this->newPlugin();
+        $this->boot();
+        add_filter('feed_health_capability', static fn (): string => 'edit_posts');
+        \WpStub::$caps = ['edit_posts' => true];
+        do_action('admin_init');
+        self::assertTrue($this->plugin->repository->tablesExist());
+    }
+
     public function testSettingsAndStateAutoload(): void
     {
         $this->plugin->settings->save(['enabled' => true]);

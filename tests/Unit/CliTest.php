@@ -124,6 +124,28 @@ final class CliTest extends TestCase
         self::assertSame(1, end($rows)['manual']);
     }
 
+    public function testUnknownFilterValuesAreErrorsNamingTheValidValues(): void
+    {
+        $this->plugin->checker->run();
+        \WP_CLI::$out = [];
+        self::assertSame(1, $this->exitCode(fn () => $this->cli->status([], ['fail-on' => 'failng'])));
+        self::assertStringContainsString('Unknown --fail-on value: failng. Valid values: paused, failing,', $this->out());
+        self::assertStringNotContainsString('adapter', $this->out(), 'nothing printed before the error');
+
+        \WP_CLI::$out = [];
+        self::assertSame(1, $this->exitCode(fn () => $this->cli->status([], ['fail-on' => 'failing, bogus'])));
+        self::assertStringContainsString('Unknown --fail-on value: bogus.', $this->out());
+        self::assertSame(1, $this->exitCode(fn () => $this->cli->status([], ['status' => 'bogus'])));
+        self::assertSame(1, $this->exitCode(fn () => $this->cli->events([], ['kind' => 'bogus'])));
+        self::assertStringContainsString('Unknown --kind value: bogus. Valid values: transition, notify,', $this->out());
+
+        // Valid values behave as before.
+        self::assertSame(1, $this->exitCode(fn () => $this->cli->status([], ['fail-on' => ' failing , unchecked '])));
+        self::assertSame(0, $this->exitCode(fn () => $this->cli->status([], ['status' => 'healthy'])));
+        self::assertSame(0, $this->exitCode(fn () => $this->cli->events([], ['kind' => 'check'])));
+        self::assertSame(0, $this->exitCode(fn () => $this->cli->status([], ['fail-on' => ''])));
+    }
+
     public function testTestAlertPruneAndEvents(): void
     {
         self::assertSame(0, $this->exitCode(fn () => $this->cli->test_alert()));

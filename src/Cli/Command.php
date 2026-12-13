@@ -8,6 +8,7 @@ use IndianOpinion\FeedHealth\Admin\Dashboard;
 use IndianOpinion\FeedHealth\Core\CoreAdapter;
 use IndianOpinion\FeedHealth\Exception\InvalidValue;
 use IndianOpinion\FeedHealth\Health\StatusEvaluator;
+use IndianOpinion\FeedHealth\Logger;
 use IndianOpinion\FeedHealth\Notify\Notifier;
 use IndianOpinion\FeedHealth\Plugin;
 use IndianOpinion\FeedHealth\State;
@@ -32,7 +33,7 @@ final class Command
      * ## OPTIONS
      *
      * [--status=<status>]
-     * : Only feeds with this status.
+     * : Only feeds with this status: paused, failing, unchecked, quiet, redundant, degraded, new or healthy.
      *
      * [--adapter=<adapter>]
      * : Only feeds from this adapter.
@@ -59,6 +60,16 @@ final class Command
      */
     public function status(array $args, array $assoc): void
     {
+        // Check every filter before printing anything: a typo in --fail-on
+        // would otherwise turn the monitoring gate off without a word.
+        if (($assoc['status'] ?? '') !== '') {
+            self::requireKnown('--status', [(string) $assoc['status']], StatusEvaluator::ALL);
+        }
+        $fail = [];
+        if (isset($assoc['fail-on']) && $assoc['fail-on'] !== '') {
+            $fail = array_values(array_filter(array_map('trim', explode(',', (string) $assoc['fail-on'])), static fn (string $s): bool => $s !== ''));
+            self::requireKnown('--fail-on', $fail, StatusEvaluator::ALL);
+        }
         $rows = $this->dashboard->filter($this->dashboard->rows(), [
             'status' => $assoc['status'] ?? '',
             'adapter' => $assoc['adapter'] ?? '',
@@ -95,12 +106,9 @@ final class Command
         } else {
             \WP_CLI\Utils\format_items($format, $items, ['id', 'adapter', 'label', 'status', 'reason', 'last_http', 'attempts_24h', 'failures_24h', 'yield_7d', 'dup_rate_7d']);
         }
-        if (isset($assoc['fail-on']) && $assoc['fail-on'] !== '') {
-            $fail = array_filter(array_map('trim', explode(',', $assoc['fail-on'])));
-            foreach ($rows as $row) {
-                if (in_array($row['status'], $fail, true)) {
-                    \WP_CLI::halt(1);
-                }
+        foreach ($rows as $row) {
+            if (in_array($row['status'], $fail, true)) {
+                \WP_CLI::halt(1);
             }
         }
     }
@@ -319,7 +327,7 @@ final class Command
      * : Only events after this time (anything strtotime() reads).
      *
      * [--kind=<kind>]
-     * : transition, notify, mail_failed, operator, error or check.
+     * : transition, notify, mail_failed, operator, error or check. Any other value is an error.
      *
      * [--format=<format>]
      * : table, json or csv.
@@ -343,6 +351,7 @@ final class Command
             $where['created_at >='] = $since;
         }
         if (isset($assoc['kind'])) {
+            self::requireKnown('--kind', [(string) $assoc['kind']], Logger::KINDS);
             $where['kind'] = $assoc['kind'];
         }
         $items = [];
@@ -373,6 +382,20 @@ final class Command
         }
 
         return $feed ?? [];
+    }
+
+    /**
+     * Stop with an error naming the valid values when one is unknown.
+     *
+     * @param list<string> $values
+     * @param list<string> $allowed
+     */
+    private static function requireKnown(string $option, array $values, array $allowed): void
+    {
+        $unknown = array_values(array_diff($values, $allowed));
+        if ($unknown !== []) {
+            \WP_CLI::error(sprintf('Unknown %s value: %s. Valid values: %s.', $option, implode(', ', $unknown), implode(', ', $allowed)));
+        }
     }
 
     /**

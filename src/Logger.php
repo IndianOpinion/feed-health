@@ -27,6 +27,9 @@ final class Logger
         error_log(self::PREFIX . str_replace(["\r", "\n"], ' ', $message));
     }
 
+    /** Every event kind the plugin writes; the CLI and dashboard filter on these. */
+    public const KINDS = ['transition', 'notify', 'mail_failed', 'operator', 'error', 'check'];
+
     /**
      * Record an event row. Falls back to the PHP error log when the
      * database refuses.

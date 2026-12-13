@@ -7,6 +7,7 @@ namespace IndianOpinion\FeedHealth\Admin;
 use IndianOpinion\FeedHealth\Exception\InvalidValue;
 use IndianOpinion\FeedHealth\Health\Duration;
 use IndianOpinion\FeedHealth\Health\StatusEvaluator;
+use IndianOpinion\FeedHealth\Logger;
 use IndianOpinion\FeedHealth\Notify\Notifier;
 use IndianOpinion\FeedHealth\Operator;
 use IndianOpinion\FeedHealth\Outcome;
@@ -465,8 +466,7 @@ final class AdminPage
     public function events(array $query): string
     {
         $where = [];
-        $kinds = ['transition', 'notify', 'mail_failed', 'operator', 'error', 'check'];
-        if (isset($query['kind']) && in_array($query['kind'], $kinds, true)) {
+        if (isset($query['kind']) && in_array($query['kind'], Logger::KINDS, true)) {
             $where['kind'] = $query['kind'];
         }
         if (isset($query['event_feed']) && (int) $query['event_feed'] > 0) {
@@ -476,7 +476,7 @@ final class AdminPage
         $events = $this->plugin->repository->events($where, 100, ($page - 1) * 100);
         $out = '<form method="get"><input type="hidden" name="page" value="' . esc_attr(self::SLUG) . '"><input type="hidden" name="view" value="events">';
         $out .= '<label>' . esc_html('Kind') . ' <select name="kind"><option value="">' . esc_html('All') . '</option>';
-        foreach ($kinds as $kind) {
+        foreach (Logger::KINDS as $kind) {
             $out .= '<option value="' . esc_attr($kind) . '"' . selected($query['kind'] ?? '', $kind, false) . '>' . esc_html($kind) . '</option>';
         }
         $out .= '</select></label> <label>' . esc_html('Feed id') . ' <input type="number" min="0" name="event_feed" value="' . esc_attr($query['event_feed'] ?? '') . '"></label> <button class="button">' . esc_html('Filter') . '</button></form>';

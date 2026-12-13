@@ -21,6 +21,15 @@ project uses [Semantic Versioning](https://semver.org/).
   action's result message is stored for the acting user under a random
   key that the redirect carries, shown once, and any other value shows
   nothing, so a crafted link cannot put its own text in a notice (#5).
+- CSV exports: a text cell is neutralised when the first character after
+  leading spaces (ASCII, no-break or other Unicode spaces) is `=`, `+`,
+  `-` or `@`, not only when it is the very first character, since
+  spreadsheets skip the spaces and still read a formula. The dashboard
+  export now guards every text column (label, adapter, feed key, URL,
+  status, reason), not three of them, and `wp feed-health status
+  --format=csv` and `events --format=csv` guard their text columns the
+  same way. Table and JSON output are unchanged (#21).
+
 
 ## [0.1.0] - 2026-11-14
 

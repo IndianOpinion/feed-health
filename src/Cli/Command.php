@@ -93,6 +93,15 @@ final class Command
                 'feeds' => $items,
             ]));
         } else {
+            if ($format === 'csv') {
+                // WP-CLI guards only a formula character in first place;
+                // a leading space hides one from it, not from a spreadsheet.
+                foreach ($items as $i => $item) {
+                    foreach (['adapter', 'feed_key', 'label', 'status', 'reason', 'url'] as $column) {
+                        $items[$i][$column] = Dashboard::cell((string) $item[$column]);
+                    }
+                }
+            }
             \WP_CLI\Utils\format_items($format, $items, ['id', 'adapter', 'label', 'status', 'reason', 'last_http', 'attempts_24h', 'failures_24h', 'yield_7d', 'dup_rate_7d']);
         }
         if (isset($assoc['fail-on']) && $assoc['fail-on'] !== '') {
@@ -354,6 +363,11 @@ final class Command
                 'user_id' => $e['user_id'] ?? '',
                 'message' => $this->plugin->redactor->redactText((string) $e['message']),
             ];
+        }
+        if (($assoc['format'] ?? 'table') === 'csv') {
+            foreach ($items as $i => $item) {
+                $items[$i]['message'] = Dashboard::cell($item['message']);
+            }
         }
         \WP_CLI\Utils\format_items($assoc['format'] ?? 'table', $items, ['time', 'kind', 'feed_id', 'user_id', 'message']);
     }

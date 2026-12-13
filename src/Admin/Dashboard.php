@@ -182,10 +182,10 @@ final class Dashboard
         foreach ($rows as $row) {
             $line = [
                 self::cell((string) $row['label']),
-                $row['adapter'],
+                self::cell((string) $row['adapter']),
                 self::cell((string) $row['feed_key']),
-                $this->plugin->redactor->redact((string) $row['url']),
-                $row['status'],
+                self::cell($this->plugin->redactor->redact((string) $row['url'])),
+                self::cell((string) $row['status']),
                 self::cell($this->plugin->redactor->redactText((string) $row['reason'])),
                 $row['last_attempt'] === null ? '' : gmdate('c', (int) $row['last_attempt']),
                 $row['last_success'] === null ? '' : gmdate('c', (int) $row['last_success']),
@@ -208,11 +208,28 @@ final class Dashboard
     }
 
     /**
-     * Neutralise spreadsheet formulas in untrusted text cells.
+     * Neutralise spreadsheet formulas in untrusted text cells. A cell is
+     * prefixed with an apostrophe when it starts with a tab or carriage
+     * return, or when its first character after leading whitespace is
+     * =, +, - or @: spreadsheets skip leading spaces before reading a
+     * formula, so " =1+2" is a formula too.
      */
-    private static function cell(string $value): string
+    public static function cell(string $value): string
     {
-        return $value !== '' && in_array($value[0], ['=', '+', '-', '@', "\t", "\r"], true) ? "'" . $value : $value;
+        if ($value === '') {
+            return $value;
+        }
+        if ($value[0] === "\t" || $value[0] === "\r") {
+            return "'" . $value;
+        }
+        // ASCII whitespace, no-break space and the Unicode space block.
+        $trimmed = preg_replace('/^[\s\x{00A0}\x{2000}-\x{200B}\x{3000}]+/u', '', $value);
+        if (!is_string($trimmed)) {
+            // Not valid UTF-8: skip ASCII whitespace only.
+            $trimmed = ltrim($value, " \t\r\n\0\x0B\f");
+        }
+
+        return $trimmed !== '' && in_array($trimmed[0], ['=', '+', '-', '@', "\t", "\r"], true) ? "'" . $value : $value;
     }
 
     /**

@@ -29,9 +29,12 @@ class wpdb
     {
         $i = 0;
 
-        return (string) preg_replace_callback('/%%|%d|%s|%f/', function (array $m) use (&$i, $args): string {
+        return (string) preg_replace_callback('/%%|%d|%s|%f|%i/', function (array $m) use (&$i, $args): string {
             if ($m[0] === '%%') {
                 return '%';
+            }
+            if ($m[0] === '%i') {
+                return '`' . str_replace('`', '``', (string) ($args[$i++] ?? '')) . '`';
             }
             $value = $args[$i++] ?? '';
             if ($m[0] === '%d') {

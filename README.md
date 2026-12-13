@@ -121,6 +121,9 @@ site added later gets its tables on its first admin load. Each site has
 its own daily email cap (default 10, counted per site per day). A network
 administrator can also set a network-wide daily cap on the Settings tab;
 it is off (0) by default.
+Deleting a site drops that site's feed-health tables along with its
+WordPress tables, when the plugin is network-activated or active on the
+site the deletion runs from.
 
 ## Quick start
 

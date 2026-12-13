@@ -14,6 +14,10 @@ project uses [Semantic Versioning](https://semver.org/).
   put the plugin in the site's plugins folder rather than `vendor/`:
   allowing and requiring `composer/installers`, and `installer-paths` when
   `composer.json` is not in the WordPress root (#7).
+- Multisite: deleting a site now drops its six feed-health tables (feeds,
+  fetches, seen, daily, runs, events) with the site's WordPress tables,
+  through the `wpmu_drop_tables` filter. Before, they stayed behind for
+  good, since uninstall only visits sites that still exist (#22).
 
 ### Security
 

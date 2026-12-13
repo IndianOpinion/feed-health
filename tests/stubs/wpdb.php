@@ -11,6 +11,7 @@ declare(strict_types=1);
 class wpdb
 {
     public string $prefix = 'wp_';
+    public string $base_prefix = 'wp_';
     public int $insert_id = 0;
     public string $last_error = '';
     /** @var list<string> */
@@ -48,6 +49,13 @@ class wpdb
     private function quote(string $value): string
     {
         return $this->pdo !== null ? $this->pdo->quote($value) : "'" . addslashes($value) . "'";
+    }
+
+    public function get_blog_prefix(?int $blogId = null): string
+    {
+        $blogId ??= 1;
+
+        return $blogId > 1 ? $this->base_prefix . $blogId . '_' : $this->base_prefix;
     }
 
     public function esc_like(string $text): string

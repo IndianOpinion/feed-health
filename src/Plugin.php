@@ -95,7 +95,7 @@ final class Plugin
         add_action('init', [$this, 'ensureScheduled'], 20, 0);
         add_action('update_option_' . Settings::OPTION, [$this, 'reschedule'], 10, 0);
 
-        add_action('admin_init', [$this, 'maybeInstall'], 1, 0);
+        add_action('admin_init', [$this, 'adminInstall'], 1, 0);
         add_action('admin_init', [$this, 'privacyText'], 20, 0);
 
         $admin = new AdminPage($this);
@@ -169,6 +169,21 @@ final class Plugin
     /**
      * Must-use mode and network sites: activation hooks do not run, so
      * install on the first admin load when the schema is missing or old.
+     * Only a user who may manage feed health triggers it: admin_init also
+     * fires for admin-ajax.php and profile.php requests by visitors and
+     * subscribers.
+     */
+    public function adminInstall(): void
+    {
+        if (!current_user_can($this->capability())) {
+            return;
+        }
+        $this->maybeInstall();
+    }
+
+    /**
+     * Install when the schema is missing or old. Called from the cron
+     * callbacks (no user) and from adminInstall().
      */
     public function maybeInstall(): void
     {

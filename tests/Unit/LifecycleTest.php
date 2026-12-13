@@ -101,6 +101,30 @@ final class LifecycleTest extends TestCase
         self::assertSame(1, count(\WpStub::$privacy), 'privacy text offered');
     }
 
+    public function testDeletingASiteDropsItsTablesToo(): void
+    {
+        $this->boot();
+        $GLOBALS['wpdb'] = new \wpdb();
+        try {
+            $core = ['wp_3_posts', 'wp_3_options'];
+            $tables = apply_filters('wpmu_drop_tables', $core, 3);
+            self::assertIsArray($tables);
+            foreach (Schema::tables() as $table) {
+                self::assertContains('wp_3_' . $table, $tables);
+                self::assertNotContains('wp_' . $table, $tables, 'the main site keeps its tables');
+            }
+            self::assertSame($core, array_slice($tables, 0, 2), 'core tables are kept');
+            self::assertCount(2 + count(Schema::tables()), $tables);
+
+            // Called twice (another plugin adding the same names): no duplicates.
+            self::assertSame($tables, apply_filters('wpmu_drop_tables', $tables, 3));
+            // Nonsense input passes through.
+            self::assertSame('x', apply_filters('wpmu_drop_tables', 'x', 3));
+        } finally {
+            unset($GLOBALS['wpdb']);
+        }
+    }
+
     public function testSettingsAndStateAutoload(): void
     {
         $this->plugin->settings->save(['enabled' => true]);

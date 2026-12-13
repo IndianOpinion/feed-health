@@ -95,6 +95,7 @@ final class Plugin
         add_action('init', [$this, 'ensureScheduled'], 20, 0);
         add_action('update_option_' . Settings::OPTION, [$this, 'reschedule'], 10, 0);
 
+        add_filter('wpmu_drop_tables', [$this, 'dropTablesWithSite'], 10, 2);
         add_action('admin_init', [$this, 'maybeInstall'], 1, 0);
         add_action('admin_init', [$this, 'privacyText'], 20, 0);
 
@@ -262,6 +263,32 @@ final class Plugin
             . 'one-way hashes of article addresses, the title of the newest article per feed, and the '
             . 'user id of site staff who change feed settings. It stores nothing about visitors.</p>'
         ));
+    }
+
+    /**
+     * Multisite: when a site is deleted, WordPress drops the tables this
+     * filter returns. Add this plugin's tables for that site, so they go
+     * with it instead of staying behind (the uninstaller only visits sites
+     * that still exist).
+     *
+     * @param mixed $tables
+     * @param mixed $siteId
+     * @return mixed
+     */
+    public function dropTablesWithSite($tables, $siteId = 0)
+    {
+        global $wpdb;
+        if (!is_array($tables) || !$wpdb instanceof \wpdb || !is_numeric($siteId) || (int) $siteId <= 0) {
+            return $tables;
+        }
+        $prefix = (string) $wpdb->get_blog_prefix((int) $siteId);
+        foreach (Schema::tables() as $table) {
+            if (!in_array($prefix . $table, $tables, true)) {
+                $tables[] = $prefix . $table;
+            }
+        }
+
+        return $tables;
     }
 
     public function capability(): string

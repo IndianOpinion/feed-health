@@ -318,13 +318,15 @@ wp feed-health test-fetch <feed-key>
 wp feed-health mute|unmute <adapter> <feed-key>
 wp feed-health snooze <adapter> <feed-key> [--for=1h|1d|1w|<n>m|<n>h|<n>d]
 wp feed-health test-alert
-wp feed-health prune
+wp feed-health prune [--dry-run]
 wp feed-health events [--since=<time>] [--kind=<kind>] [--format=...]
 ```
 
 Exit 0 on success, 1 on error. `status` exits 0 even when feeds fail,
 unless `--fail-on` names a status a listed feed has, so it fits a
 monitoring script. `check --dry-run` stores and sends nothing.
+`prune --dry-run` counts the rows past their retention and deletes
+nothing. `test-alert` sends a real alert and refuses any option.
 
 ## Limitations
 

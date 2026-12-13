@@ -474,14 +474,45 @@ final class Repository
      */
     public function prune(array $days, int $now): array
     {
+        $deleted = [];
+        foreach (self::pruneConditions($days, $now) as $key => [$table, $where]) {
+            $deleted[$key] = $this->db->delete($table, $where);
+        }
+
+        return $deleted;
+    }
+
+    /**
+     * Count the rows prune() would delete, deleting nothing.
+     *
+     * @param array<string, int> $days Keys: fetches, seen, daily, runs, events.
+     * @return array<string, int> Rows past retention per table.
+     * @throws StorageError
+     */
+    public function prunable(array $days, int $now): array
+    {
+        $counts = [];
+        foreach (self::pruneConditions($days, $now) as $key => [$table, $where]) {
+            $counts[$key] = $this->db->count($table, $where);
+        }
+
+        return $counts;
+    }
+
+    /**
+     * @param array<string, int> $days
+     * @return array<string, array{0: string, 1: array<string, mixed>}>
+     */
+    private static function pruneConditions(array $days, int $now): array
+    {
         $cut = static fn (string $k): int => $now - max(1, $days[$k] ?? 30) * 86400;
 
         return [
-            'fetches' => $this->db->delete(Schema::FETCHES, ['started_at <' => $cut('fetches')]),
-            'seen' => $this->db->delete(Schema::SEEN, ['last_seen <' => $cut('seen')]),
-            'daily' => $this->db->delete(Schema::DAILY, ['day <' => gmdate('Y-m-d', $cut('daily'))]),
-            'runs' => $this->db->delete(Schema::RUNS, ['started_at <' => $cut('runs'), 'status !=' => 'running']),
-            'events' => $this->db->delete(Schema::EVENTS, ['created_at <' => $cut('events')]),
+            'fetches' => [Schema::FETCHES, ['started_at <' => $cut('fetches')]],
+            'seen' => [Schema::SEEN, ['last_seen <' => $cut('seen')]],
+            'daily' => [Schema::DAILY, ['day <' => gmdate('Y-m-d', $cut('daily'))]],
+            'runs' => [Schema::RUNS, ['started_at <' => $cut('runs'), 'status !=' => 'running']],
+            'events' => [Schema::EVENTS, ['created_at <' => $cut('events')]],
         ];
     }
 }

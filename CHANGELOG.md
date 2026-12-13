@@ -14,6 +14,12 @@ project uses [Semantic Versioning](https://semver.org/).
   put the plugin in the site's plugins folder rather than `vendor/`:
   allowing and requiring `composer/installers`, and `installer-paths` when
   `composer.json` is not in the WordPress root (#7).
+- WP-CLI: `prune` takes `--dry-run`, which counts the rows past their
+  retention per table and deletes nothing. Before, `prune` had no
+  synopsis, so WP-CLI passed `--dry-run` through unchecked and the command
+  deleted the rows. It now declares its options, so WP-CLI rejects unknown
+  flags. `test-alert`, which also had no synopsis, refuses any option
+  instead of sending a real alert (#18).
 
 ### Security
 

@@ -124,6 +124,37 @@ final class CliTest extends TestCase
         self::assertSame(1, end($rows)['manual']);
     }
 
+    public function testPruneDryRunCountsAndDeletesNothing(): void
+    {
+        $old = $this->clock->now() - 200 * 86400;
+        $this->db->insert(Schema::EVENTS, ['created_at' => $old, 'kind' => 'operator', 'message' => 'old event 1', 'sent' => 0]);
+        $this->db->insert(Schema::EVENTS, ['created_at' => $old, 'kind' => 'operator', 'message' => 'old event 2', 'sent' => 0]);
+        $before = count($this->rows(Schema::EVENTS));
+
+        self::assertSame(0, $this->exitCode(fn () => $this->cli->prune([], ['dry-run' => true])));
+        self::assertStringContainsString('Success: Dry run, nothing deleted. Would prune: ', $this->out());
+        self::assertStringContainsString('events: 2', $this->out());
+        self::assertSame($before, count($this->rows(Schema::EVENTS)), 'nothing deleted');
+
+        \WP_CLI::$out = [];
+        self::assertSame(0, $this->exitCode(fn () => $this->cli->prune([], [])));
+        self::assertStringContainsString('events: 2', $this->out());
+        self::assertSame([], array_filter($this->rows(Schema::EVENTS), static fn (array $e): bool => str_starts_with((string) $e['message'], 'old event')));
+    }
+
+    public function testPruneDeclaresItsOptionsSoWpCliRejectsUnknownFlags(): void
+    {
+        $doc = (string) (new \ReflectionMethod(Command::class, 'prune'))->getDocComment();
+        self::assertStringContainsString('[--dry-run]', $doc);
+    }
+
+    public function testTestAlertRefusesFlagsItDoesNotHave(): void
+    {
+        self::assertSame(1, $this->exitCode(fn () => $this->cli->test_alert([], ['dry-run' => true])));
+        self::assertStringNotContainsString('email: sent', $this->out());
+        self::assertSame([], array_filter($this->events('operator'), static fn (array $e): bool => str_contains((string) $e['message'], 'test alert')));
+    }
+
     public function testTestAlertPruneAndEvents(): void
     {
         self::assertSame(0, $this->exitCode(fn () => $this->cli->test_alert()));

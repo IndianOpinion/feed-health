@@ -220,13 +220,7 @@ final class Checker
             return [];
         }
         $this->rollup($now);
-        $deleted = $this->repository->prune([
-            'fetches' => $this->settings->int('retention_fetches_days'),
-            'seen' => $this->settings->int('retention_seen_days'),
-            'daily' => $this->settings->int('retention_daily_days'),
-            'runs' => $this->settings->int('retention_runs_days'),
-            'events' => $this->settings->int('retention_events_days'),
-        ], $now);
+        $deleted = $this->repository->prune($this->retentionDays(), $now);
         $this->state->set('last_maintenance_day', $today);
         $total = array_sum($deleted);
         if ($total > 0) {
@@ -234,6 +228,29 @@ final class Checker
         }
 
         return $deleted;
+    }
+
+    /**
+     * Rows that maintenance would delete now, per table. Deletes nothing
+     * and rolls nothing up.
+     *
+     * @return array<string, int>
+     */
+    public function prunable(): array
+    {
+        return $this->repository->prunable($this->retentionDays(), $this->clock->now());
+    }
+
+    /** @return array<string, int> */
+    private function retentionDays(): array
+    {
+        return [
+            'fetches' => $this->settings->int('retention_fetches_days'),
+            'seen' => $this->settings->int('retention_seen_days'),
+            'daily' => $this->settings->int('retention_daily_days'),
+            'runs' => $this->settings->int('retention_runs_days'),
+            'events' => $this->settings->int('retention_events_days'),
+        ];
     }
 
     /**

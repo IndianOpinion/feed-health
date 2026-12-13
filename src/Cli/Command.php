@@ -290,9 +290,17 @@ final class Command
      * Send a sample alert through every enabled channel.
      *
      * @subcommand test-alert
+     *
+     * @param list<string> $args
+     * @param array<string, string|bool> $assoc
      */
-    public function test_alert(): void
+    public function test_alert(array $args = [], array $assoc = []): void
     {
+        // No synopsis means WP-CLI passes any flag through unchecked; refuse
+        // them, so `test-alert --dry-run` does not send a real alert.
+        if ($assoc !== []) {
+            \WP_CLI::error('test-alert takes no options. It sends a real alert through every enabled channel.');
+        }
         $results = $this->plugin->notifier->testAlert(get_current_user_id());
         foreach ($results as $channel => $result) {
             \WP_CLI::line($channel . ': ' . $result);
@@ -305,9 +313,23 @@ final class Command
 
     /**
      * Roll up finished days and delete rows past their retention now.
+     *
+     * ## OPTIONS
+     *
+     * [--dry-run]
+     * : Count the rows past their retention and delete nothing.
+     *
+     * @param list<string> $args
+     * @param array<string, string|bool> $assoc
      */
-    public function prune(): void
+    public function prune(array $args = [], array $assoc = []): void
     {
+        if (!empty($assoc['dry-run'])) {
+            $counts = $this->plugin->checker->prunable();
+            \WP_CLI::success('Dry run, nothing deleted. Would prune: ' . Notifier::resultsText(array_map('strval', $counts)) . '.');
+
+            return;
+        }
         $deleted = $this->plugin->checker->maintenance(true);
         \WP_CLI::success('Pruned: ' . Notifier::resultsText(array_map('strval', $deleted)) . '.');
     }

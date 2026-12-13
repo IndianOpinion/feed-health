@@ -52,10 +52,26 @@ final class AdminPage
         add_action('admin_init', [$this, 'registerSettings'], 10, 0);
         // options.php checks manage_options unless told otherwise: without
         // this, a site that filters the capability shows a settings form
-        // its users cannot save.
-        add_filter('option_page_capability_feed_health', [$this->plugin, 'capability'], 10, 0);
+        // its users cannot save. Priority 1, and the incoming value is
+        // kept when a filter that ran earlier changed it, so a site policy
+        // (a stricter capability, or do_not_allow) has the last word.
+        add_filter('option_page_capability_feed_health', [$this, 'optionPageCapability'], 1, 1);
         add_action('admin_post_' . self::ACTION, [$this, 'handle'], 10, 0);
         add_action('admin_post_' . self::EXPORT, [$this, 'export'], 10, 0);
+    }
+
+    /**
+     * The capability options.php checks before saving the settings.
+     * WordPress passes manage_options; any other value came from a filter
+     * that ran before this one and is kept.
+     */
+    public function optionPageCapability(mixed $incoming = 'manage_options'): string
+    {
+        if (is_string($incoming) && $incoming !== '' && $incoming !== 'manage_options') {
+            return $incoming;
+        }
+
+        return $this->plugin->capability();
     }
 
     public function menu(): void

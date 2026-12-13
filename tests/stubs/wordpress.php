@@ -54,6 +54,8 @@ final class WpStub
     public static array $privacy = [];
     /** @var array<string, mixed> */
     public static array $registered = [];
+    /** @var array<string, int> email => user id */
+    public static array $users = [];
 
     public static function reset(): void
     {
@@ -80,6 +82,7 @@ final class WpStub
         self::$httpCalls = [];
         self::$privacy = [];
         self::$registered = [];
+        self::$users = [];
         self::$options[1] = ['admin_email' => 'admin@example.com', 'blogname' => 'Example Site'];
     }
 
@@ -551,4 +554,23 @@ function wp_safe_remote_get(string $url, array $args = []): array
     WpStub::$httpCalls[] = $url;
 
     return ['response' => ['code' => 200], 'body' => ''];
+}
+
+if (!class_exists('WP_User')) {
+    class WP_User
+    {
+        public function __construct(public int $ID = 0, public string $user_email = '')
+        {
+        }
+    }
+}
+
+/** @param mixed $value */
+function get_user_by(string $field, $value): WP_User|false
+{
+    if ($field !== 'email' || !is_string($value) || !isset(WpStub::$users[$value])) {
+        return false;
+    }
+
+    return new WP_User(WpStub::$users[$value], $value);
 }

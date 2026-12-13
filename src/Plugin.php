@@ -97,6 +97,7 @@ final class Plugin
 
         add_action('admin_init', [$this, 'maybeInstall'], 1, 0);
         add_action('admin_init', [$this, 'privacyText'], 20, 0);
+        (new Privacy($this->repository))->register();
 
         $admin = new AdminPage($this);
         $admin->register();
@@ -260,7 +261,8 @@ final class Plugin
         wp_add_privacy_policy_content('Feed health', wp_kses_post(
             '<p>This site monitors the news feeds it imports. For that it stores feed addresses, '
             . 'one-way hashes of article addresses, the title of the newest article per feed, and the '
-            . 'user id of site staff who change feed settings. It stores nothing about visitors.</p>'
+            . 'user id of site staff who change feed settings. It stores nothing about visitors. '
+            . 'Those staff records are included in Export Personal Data and cleared by Erase Personal Data.</p>'
         ));
     }
 

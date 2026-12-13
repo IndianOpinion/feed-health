@@ -6,6 +6,13 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Personal data export and erasure. Tools, Export Personal Data lists
+  every event row that carries the user's id; Tools, Erase Personal Data
+  keeps the rows but clears the user id, replaces the message and drops
+  the details. The suggested privacy policy text says so (#19).
+
 ### Fixed
 
 - README: the Composer install now works while the Packagist listing is
